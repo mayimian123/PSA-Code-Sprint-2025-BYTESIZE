@@ -8,6 +8,22 @@ Full-stack workspace combining a FastAPI backend with a Next.js frontend to powe
 
 🌐 **Visit the website:** [https://bytesize-frontend.onrender.com](https://bytesize-frontend.onrender.com)
 
+## Visual Overview
+
+The slides below capture the concept framing, experience walkthrough, and supporting architecture for the PSA ByteSize platform.
+
+![Solution introduction](picture/Introduction.png)
+
+### UI/UX Highlights
+
+![Foundational pages](picture/UIUX_foundational_pages.png)
+
+![Module pages](picture/UIUX_Modulepages.png)
+
+### Technical Architecture
+
+![Overall technical architecture](picture/overall_technical_architecture.png)
+
 
 ## Prerequisites
 
