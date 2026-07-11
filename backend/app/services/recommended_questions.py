@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from ..models import RecommendedQuestion
 
@@ -14,7 +14,7 @@ class RecommendedQuestionsService:
 
     def __init__(self, questions_path: Path):
         self._questions_path = questions_path
-        self._questions: List[RecommendedQuestion] | None = None
+        self._questions: Optional[List[RecommendedQuestion]] = None
 
     def _load_questions(self) -> List[RecommendedQuestion]:
         """Load questions from the markdown file."""
@@ -52,7 +52,7 @@ class RecommendedQuestionsService:
         """Get all recommended questions."""
         return self._load_questions()
 
-    def get_question_by_id(self, question_id: str) -> RecommendedQuestion | None:
+    def get_question_by_id(self, question_id: str) -> Optional[RecommendedQuestion]:
         """Get a specific question by ID."""
         questions = self._load_questions()
         for question in questions:

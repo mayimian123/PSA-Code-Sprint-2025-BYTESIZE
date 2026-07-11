@@ -19,6 +19,10 @@ export default function LoginPage() {
     router.push("/home");
   };
 
+  const handleDemoAccess = () => {
+    router.push("/home");
+  };
+
   return (
     <div className={styles.wrapper}>
       <div className={styles.background}>
@@ -82,6 +86,9 @@ export default function LoginPage() {
           </div>
           <button type="submit" className={styles.submit}>
             Sign in <span aria-hidden="true">-&gt;</span>
+          </button>
+          <button type="button" className={styles.demoAccess} onClick={handleDemoAccess}>
+            Continue as demo <span aria-hidden="true">-&gt;</span>
           </button>
         </motion.form>
       </main>

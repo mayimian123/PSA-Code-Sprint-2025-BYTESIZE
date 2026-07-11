@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
+from typing import Optional
+
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
 from .clients import OpenAIClient
@@ -37,66 +39,74 @@ from .services.recommended_questions import RecommendedQuestionsService
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    try:
-        client = OpenAIClient(settings)
-    except RuntimeError as error:
-        raise RuntimeError(
-            f"Failed to initialise OpenAI client: {error}"
-        ) from error
 
     data_repository = DataRepository(settings.data_dir)
-    rag_service = RAGService(
-        client=client,
-        source_path=settings.rag_source_path,
-        chunk_size=settings.rag_chunk_size,
-        chunk_overlap=settings.rag_chunk_overlap,
-        top_k=settings.rag_top_k,
-    )
-
-    chatbot_service = ChatbotService(client=client, rag_service=rag_service)
-    community_service = CommunityPolishService(
-        client=client,
-        prompt_path=settings.prompt_dir / "Connect@PSA_AIPolish.md",
-    )
-    career_service = CareerNavigatorService(
-        client=client,
-        prompt_path=settings.prompt_dir / "Career_Navigator.md",
-    )
-    learning_service = LearningHubService(
-        client=client,
-        prompt_path=settings.prompt_dir / "Learning_Hub_course_recommend.md",
-    )
-    
     recommended_questions_service = RecommendedQuestionsService(
         questions_path=settings.rag_source_path.parent / "recommend_query.md"
     )
+    ai_services: Optional[dict[str, object]] = None
 
     app = FastAPI(title="PSA AI Backend", version="1.0.0")
 
-    # Enable CORS for frontend clients
+    def get_ai_services() -> dict[str, object]:
+        nonlocal ai_services
+        if ai_services is not None:
+            return ai_services
+
+        try:
+            client = OpenAIClient(settings)
+        except RuntimeError as error:
+            raise RuntimeError(
+                f"Failed to initialise OpenAI client: {error}"
+            ) from error
+
+        rag_service = RAGService(
+            client=client,
+            source_path=settings.rag_source_path,
+            chunk_size=settings.rag_chunk_size,
+            chunk_overlap=settings.rag_chunk_overlap,
+            top_k=settings.rag_top_k,
+        )
+        ai_services = {
+            "chatbot": ChatbotService(client=client, rag_service=rag_service),
+            "community": CommunityPolishService(
+                client=client,
+                prompt_path=settings.prompt_dir / "Connect@PSA_AIPolish.md",
+            ),
+            "career": CareerNavigatorService(
+                client=client,
+                prompt_path=settings.prompt_dir / "Career_Navigator.md",
+            ),
+            "learning": LearningHubService(
+                client=client,
+                prompt_path=settings.prompt_dir / "Learning_Hub_course_recommend.md",
+            ),
+        }
+        return ai_services
+
+    allowed_origins = [
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ALLOW_ORIGINS",
+            "http://localhost:3000,http://127.0.0.1:3000",
+        ).split(",")
+        if origin.strip()
+    ]
+
+    # Enable CORS for frontend clients.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-        ],
+        allow_origins=allowed_origins,
         allow_methods=["*"],
         allow_headers=["*"],
-        allow_credentials=True,
+        allow_credentials=False,
     )
 
-    # 配置 CORS
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],  # 在生产环境中应该设置为具体的前端域名
-        allow_credentials=True,
-        allow_methods=["*"],  # 允许所有 HTTP 方法
-        allow_headers=["*"],  # 允许所有 headers
-    )
 
     @app.post("/api/chatbot", response_model=ChatbotResponse)
     async def chatbot_endpoint(payload: ChatbotRequest) -> ChatbotResponse:
         try:
+            chatbot_service = get_ai_services()["chatbot"]
             history = None
             if payload.history:
                 history = [
@@ -116,6 +126,7 @@ def create_app() -> FastAPI:
         payload: CommunityPolishRequest,
     ) -> CommunityPolishResponse:
         try:
+            community_service = get_ai_services()["community"]
             polished = community_service.polish(payload.content, payload.tone)
             return CommunityPolishResponse(polished_content=polished.strip())
         except Exception as error:
@@ -126,6 +137,7 @@ def create_app() -> FastAPI:
         payload: CareerNavigatorRequest,
     ) -> CareerNavigatorResponse:
         try:
+            career_service = get_ai_services()["career"]
             fit_percentage, scores, narrative = career_service.analyse(
                 payload.job_information, payload.employee_information
             )
@@ -144,6 +156,7 @@ def create_app() -> FastAPI:
         payload: LearningHubRequest,
     ) -> LearningHubResponse:
         try:
+            learning_service = get_ai_services()["learning"]
             recommendation = learning_service.recommend(
                 payload.course_information, payload.employee_profile
             )
@@ -189,7 +202,7 @@ def create_app() -> FastAPI:
         response_model=LearningCoursesResponse,
         summary="List learning hub courses.",
     )
-    async def learning_courses_endpoint(field: str | None = Query(default=None)) -> LearningCoursesResponse:
+    async def learning_courses_endpoint(field: Optional[str] = Query(default=None)) -> LearningCoursesResponse:
         try:
             courses = data_repository.get_courses(field)
             return LearningCoursesResponse(

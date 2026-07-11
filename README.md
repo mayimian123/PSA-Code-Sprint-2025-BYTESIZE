@@ -6,7 +6,9 @@
 
 Full-stack workspace combining a FastAPI backend with a Next.js frontend to power PSA's internal talent and engagement experiences.
 
-🌐 **Visit the website:** [https://bytesize-frontend.onrender.com](https://bytesize-frontend.onrender.com)
+🌐 **Frontend:** [https://bytesize-frontend-gray.vercel.app](https://bytesize-frontend-gray.vercel.app)
+
+🔌 **Backend:** [https://bytesize-backend.vercel.app](https://bytesize-backend.vercel.app)
 
 ## Visual Overview
 
@@ -29,7 +31,7 @@ The slides below capture the concept framing, experience walkthrough, and suppor
 
 - Python 3.10+
 - Node.js 18+ (with npm or yarn)
-- Azure OpenAI credentials configured in a `.env` file inside `backend/`
+- DeepSeek API credentials configured in a `.env` file inside `backend/`
 
 ## Backend (FastAPI)
 
@@ -41,16 +43,19 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Set the following environment variables in `backend/.env` (values provided by PSA):
+Set the following environment variables in `backend/.env`:
 
-- `AZURE_OPENAI_CHAT_KEY`
-- `AZURE_OPENAI_CHAT_ENDPOINT`
-- `AZURE_OPENAI_CHAT_API_VERSION`
-- `OPENAI_CHAT_MODEL` (default `gpt-4.1-nano`)
-- `AZURE_OPENAI_EMBED_KEY`
-- `AZURE_OPENAI_EMBED_ENDPOINT`
-- `AZURE_OPENAI_EMBED_API_VERSION`
-- `OPENAI_EMBED_MODEL` (default `text-embedding-3-small`)
+- `CHAT_PROVIDER=deepseek`
+- `DEEPSEEK_API_KEY`
+- `OPENAI_BASE_URL=https://api.deepseek.com`
+- `OPENAI_CHAT_MODEL=deepseek-v4-flash`
+
+Optional embedding variables:
+
+- `EMBEDDING_PROVIDER`
+- `EMBEDDING_API_KEY`
+- `EMBEDDING_BASE_URL`
+- `OPENAI_EMBED_MODEL`
 
 Optional overrides:
 
@@ -63,7 +68,7 @@ Optional overrides:
 
 ### API Surface
 
-- `POST /api/chatbot` — Retrieval-augmented PSA knowledge bot (embeddings cached from `data/content_psa.txt`).
+- `POST /api/chatbot` — Retrieval-augmented PSA knowledge bot. If no embedding provider is configured, retrieval falls back to keyword matching over `data/content_psa.txt`.
 - `POST /api/community/polish` — Tone-aware community post polishing.
 - `POST /api/learning/recommendation` — Course fit analysis powered by `prompt/Learning_Hub_course_recommend.md`.
 - `POST /api/career/navigator` — Career fit narrative and dimension scores following `prompt/Career_Navigator.md`.
@@ -102,14 +107,75 @@ npm run start
 
 The frontend proxies all API traffic to `NEXT_PUBLIC_API_BASE_URL`, so both services run independently without additional tooling.
 
-## Deployment Notes
+## Vercel Deployment
 
-- The backend is stateless; deploy behind a WSGI/ASGI server (Uvicorn, Gunicorn, Azure App Service, etc.).
-- Ensure the backend has read access to `backend/data/` and `backend/prompt/`.
-- For container deployments, copy both `backend/` and `frontend/` into the image and run the two services separately or behind a reverse proxy.
-- Configure CORS on the backend if the frontend is hosted on a different domain; FastAPI's `CORSMiddleware` can be added in `app/main.py` if required.
+Deploy this repository as two Vercel projects.
+
+### 1. Backend project
+
+Import the repository in Vercel and set the project root directory to `backend`.
+
+Current production backend URL:
+
+```text
+https://bytesize-backend.vercel.app
+```
+
+Set these Vercel environment variables:
+
+- `CHAT_PROVIDER=deepseek`
+- `DEEPSEEK_API_KEY`
+- `OPENAI_BASE_URL=https://api.deepseek.com`
+- `OPENAI_CHAT_MODEL=deepseek-v4-flash`
+- `CORS_ALLOW_ORIGINS=https://bytesize-frontend-gray.vercel.app`
+
+Optional embedding variables:
+
+- `EMBEDDING_PROVIDER`
+- `EMBEDDING_API_KEY`
+- `EMBEDDING_BASE_URL`
+- `OPENAI_EMBED_MODEL`
+
+After deployment, verify:
+
+```bash
+curl https://<backend-project>.vercel.app/healthz
+```
+
+### 2. Frontend project
+
+Import the same repository in Vercel and set the project root directory to `frontend`.
+
+Current production frontend URL:
+
+```text
+https://bytesize-frontend-gray.vercel.app
+```
+
+Set this Vercel environment variable to the deployed backend origin:
+
+- `NEXT_PUBLIC_API_BASE_URL=https://bytesize-backend.vercel.app`
+
+Then deploy the frontend project.
+
+### LLM key validation
+
+Validate the current DeepSeek credentials before relying on AI features:
+
+```bash
+cd backend
+cp .env.example .env
+# Fill .env with current credentials first.
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python test_openai/check_deepseek.py
+```
+
+If this check fails, the static catalogue APIs and health check can still run, but chatbot, polishing, learning recommendations, and career navigator requests will fail until valid DeepSeek credentials are configured.
 
 ## Validation
 
 - Backend syntax gate: `cd backend && python -m compileall app`
-- Frontend checks: `cd frontend && npm run lint`
+- Backend local smoke test: `cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`
+- Frontend production build: `cd frontend && npm run build`

@@ -139,6 +139,28 @@
   box-shadow: 0 24px 55px rgba(27, 140, 166, 0.4);
 }
 
+.demoAccess {
+  padding: 13px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(27, 140, 166, 0.35);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--color-brand-teal);
+  font-weight: 700;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.demoAccess:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-brand-teal);
+  background: rgba(232, 250, 253, 0.95);
+}
+
 @media (max-width: 1040px) {
   .header { padding: 24px; }
 }

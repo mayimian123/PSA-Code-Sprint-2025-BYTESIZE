@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 import re
-from typing import List, Sequence
+from typing import List, Optional, Sequence
 
 from ..clients import OpenAIClient
 
@@ -33,7 +33,7 @@ class RAGService:
         self._chunk_overlap = chunk_overlap
         self._top_k = top_k
         self._documents: List[str] = []
-        self._embeddings: List[List[float]] | None = None
+        self._embeddings: Optional[List[List[float]]] = None
 
     def _normalise_text(self, text: str) -> str:
         """Collapse whitespace so chunking works on consistent spacing."""
@@ -107,6 +107,32 @@ class RAGService:
             print(f"Error creating embeddings: {e}")
             self._embeddings = []
 
+    def _tokenise(self, text: str) -> set[str]:
+        return {
+            token
+            for token in re.findall(r"[a-z0-9][a-z0-9@&._-]*", text.lower())
+            if len(token) > 2
+        }
+
+    def _keyword_retrieve(self, query: str, top_k: Optional[int] = None) -> List[RetrievedChunk]:
+        query_terms = self._tokenise(query)
+        if not query_terms:
+            return []
+
+        rankings: List[RetrievedChunk] = []
+        for chunk in self._load_documents():
+            chunk_terms = self._tokenise(chunk)
+            if not chunk_terms:
+                continue
+            overlap = query_terms.intersection(chunk_terms)
+            if not overlap:
+                continue
+            score = len(overlap) / max(len(query_terms), 1)
+            rankings.append(RetrievedChunk(content=chunk, similarity=score))
+
+        rankings.sort(key=lambda item: item.similarity, reverse=True)
+        return rankings[: top_k or self._top_k]
+
     def _cosine_similarity(self, a: Sequence[float], b: Sequence[float]) -> float:
         """计算两个向量的余弦相似度"""
         dot_product = sum(x * y for x, y in zip(a, b))
@@ -116,12 +142,12 @@ class RAGService:
             return 0.0
         return dot_product / (norm_a * norm_b)
 
-    def retrieve(self, query: str, top_k: int | None = None) -> List[RetrievedChunk]:
+    def retrieve(self, query: str, top_k: Optional[int] = None) -> List[RetrievedChunk]:
         """检索与查询最相关的文档块"""
         self._ensure_embeddings()
         if not self._embeddings:
-            print("No embeddings available")
-            return []
+            print("No embeddings available; falling back to keyword retrieval")
+            return self._keyword_retrieve(query, top_k)
 
         try:
             # 获取查询的嵌入向量
@@ -142,4 +168,4 @@ class RAGService:
             
         except Exception as e:
             print(f"Error during retrieval: {e}")
-            return []
+            return self._keyword_retrieve(query, top_k)

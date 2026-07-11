@@ -12,11 +12,11 @@ class DataRepository:
     """Lightweight data repository backed by the static CSV/JSON assets."""
 
     data_dir: Path
-    _community_cache: List[Dict[str, str]] | None = field(default=None, init=False)
-    _courses_cache: List[Dict[str, str]] | None = field(default=None, init=False)
-    _jobs_cache: List[Dict[str, str]] | None = field(default=None, init=False)
-    _employees_cache: Dict[str, Dict[str, Any]] | None = field(default=None, init=False)
-    _wellness_cache: List[Dict[str, str]] | None = field(default=None, init=False)
+    _community_cache: Optional[List[Dict[str, str]]] = field(default=None, init=False)
+    _courses_cache: Optional[List[Dict[str, str]]] = field(default=None, init=False)
+    _jobs_cache: Optional[List[Dict[str, str]]] = field(default=None, init=False)
+    _employees_cache: Optional[Dict[str, Dict[str, Any]]] = field(default=None, init=False)
+    _wellness_cache: Optional[List[Dict[str, str]]] = field(default=None, init=False)
 
     COMMUNITY_FILE = "Community.csv"
     COURSES_FILE = "Online_course.csv"

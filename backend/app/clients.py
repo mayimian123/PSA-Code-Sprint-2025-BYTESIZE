@@ -1,41 +1,49 @@
 from __future__ import annotations
 
 import json
-from typing import Iterable, List, Sequence
+from typing import Iterable, List, Optional, Sequence
 
-from openai import APIError, AzureOpenAI
+from openai import APIError, AzureOpenAI, OpenAI
 import httpx
 
 from .config import Settings
 
 
 class OpenAIClient:
-    """Thin wrapper around the Azure OpenAI SDK for independent chat and embedding calls."""
+    """Thin wrapper around OpenAI-compatible chat and optional embedding APIs."""
 
     def __init__(self, settings: Settings):
         chat = settings.chat
         embed = settings.embedding
 
-        self.chat_model = chat.deployment
-        self.embedding_model = embed.deployment
+        chat.ensure_valid("chat model", require_api_version=chat.provider == "azure")
+        if embed:
+            embed.ensure_valid(
+                "embedding model",
+                require_api_version=embed.provider == "azure",
+            )
+
+        self.chat_model = chat.model
+        self.embedding_model = embed.model if embed else ""
 
         # 配置超时时间
         timeout = httpx.Timeout(30.0, connect=10.0)
-        
-        # Chat client
-        self._chat_client = AzureOpenAI(
-            api_key=chat.api_key,
-            api_version=chat.api_version,
-            azure_endpoint=chat.endpoint,
-            timeout=timeout,
-            max_retries=3,
-        )
 
-        # Embedding client
-        self._embed_client = AzureOpenAI(
-            api_key=embed.api_key,
-            api_version=embed.api_version,
-            azure_endpoint=embed.endpoint,
+        self._chat_client = self._create_client(chat, timeout)
+        self._embed_client = self._create_client(embed, timeout) if embed else None
+
+    def _create_client(self, config, timeout: httpx.Timeout):
+        if config.provider == "azure":
+            return AzureOpenAI(
+                api_key=config.api_key,
+                api_version=config.api_version,
+                azure_endpoint=config.base_url,
+                timeout=timeout,
+                max_retries=3,
+            )
+        return OpenAI(
+            api_key=config.api_key,
+            base_url=config.base_url,
             timeout=timeout,
             max_retries=3,
         )
@@ -44,7 +52,7 @@ class OpenAIClient:
         self,
         messages: Sequence[dict],
         temperature: float = 0.2,
-        max_tokens: int | None = None,
+        max_tokens: Optional[int] = None,
     ) -> str:
         try:
             response = self._chat_client.chat.completions.create(
@@ -66,6 +74,8 @@ class OpenAIClient:
         payload = list(texts)
         if not payload:
             return []
+        if self._embed_client is None or not self.embedding_model:
+            raise RuntimeError("Embedding model is not configured.")
 
         try:
             response = self._embed_client.embeddings.create(
