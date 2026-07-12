@@ -6,9 +6,7 @@
 
 Full-stack workspace combining a FastAPI backend with a Next.js frontend to power PSA's internal talent and engagement experiences.
 
-🌐 **Frontend:** [https://bytesize-frontend-gray.vercel.app](https://bytesize-frontend-gray.vercel.app)
-
-🔌 **Backend:** [https://bytesize-backend.vercel.app](https://bytesize-backend.vercel.app)
+🌐 **Live Demo:** [https://bytesize-frontend-gray.vercel.app](https://bytesize-frontend-gray.vercel.app)
 
 ## Visual Overview
 
